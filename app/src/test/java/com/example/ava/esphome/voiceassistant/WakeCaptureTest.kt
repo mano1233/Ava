@@ -47,10 +47,20 @@ class WakeCaptureTest {
     }
 
     @Test
+    fun saves_repeated_detections_of_one_wake_word_once() {
+        val capture = WakeCapture(folder.root, seconds = 1)
+        capture.add(audio(100, 0))
+        listOf(10_000L, 10_060L, 10_900L, 12_999L).forEach { capture.save(Date(it)) }
+        assertEquals(1, saved().size)
+        capture.save(Date(13_000L))
+        assertEquals(2, saved().size)
+    }
+
+    @Test
     fun drops_the_oldest_files_beyond_the_limit() {
         val capture = WakeCapture(folder.root, seconds = 1, maxFiles = 2)
         capture.add(audio(100, 0))
-        listOf(1000L, 2000L, 3000L).forEach { capture.save(Date(it)) }
+        listOf(10_000L, 20_000L, 30_000L).forEach { capture.save(Date(it)) }
         assertEquals(2, saved().size)
     }
 }

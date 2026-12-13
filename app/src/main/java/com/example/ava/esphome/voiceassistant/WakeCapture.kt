@@ -16,11 +16,13 @@ import java.util.Locale
 class WakeCapture(
     private val directory: File,
     seconds: Int = 3,
-    private val maxFiles: Int = 200
+    private val maxFiles: Int = 200,
+    private val quietMillis: Long = 3000
 ) {
     private val ring = ByteArray(SAMPLE_RATE * BYTES_PER_SAMPLE * seconds)
     private var next = 0
     private var filled = 0
+    private var lastSaved: Long? = null
 
     fun clear() {
         next = 0
@@ -39,8 +41,13 @@ class WakeCapture(
         }
     }
 
-    /** Writes what is held, oldest first. A failure is logged, never thrown. */
+    /**
+     * Writes what is held, oldest first. A failure is logged, never thrown. One spoken wake word is
+     * detected several times in a row, so calls soon after a save are ignored.
+     */
     fun save(now: Date = Date()) {
+        if (lastSaved?.let { now.time - it in 0 until quietMillis } == true) return
+        lastSaved = now.time
         runCatching {
             directory.mkdirs()
             val name = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(now)
