@@ -72,7 +72,8 @@ class VoiceInputImpl(
     override val activeWakeWords: SettingState<List<String>>,
     override val activeStopWords: SettingState<List<String>>,
     override val muted: SettingState<Boolean>,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val wakeCapture: WakeCapture? = null
 ) : VoiceInput {
     private data class InputConfig(
         val microphone: Microphone,
@@ -108,6 +109,7 @@ class VoiceInputImpl(
             channelFlow {
                 while (isActive) {
                     val audio = microphone.read()
+                    wakeCapture?.add(audio)
                     if (isStreaming) {
                         send(AudioResult.Audio(ByteString.copyFrom(audio)))
                         audio.rewind()
@@ -117,12 +119,14 @@ class VoiceInputImpl(
                     wakeWord.detect(audio).forEach {
                         wakeWords[it]?.let { detected ->
                             send(AudioResult.WakeDetected(detected.wakeWord.wake_word))
+                            wakeCapture?.save()
                         } ?: stopWords[it]?.let {
                             send(AudioResult.StopDetected())
                         }
                     }
                 }
             }.onStart {
+                wakeCapture?.clear()
                 microphone.start()
                 wakeWord.setWakeWords(wakeWords.values.toList() + stopWords.values.toList())
             }.onCompletion {
